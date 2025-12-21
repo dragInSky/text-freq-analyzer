@@ -6,7 +6,7 @@
 - Python 3.11
 - FastAPI, Jinja2, Uvicorn
 - Dramatiq + Redis
-- scikit-learn, pandas, pillow, stop-words
+- scikit-learn, pandas, pillow, stop-words, wordcloud
 - Тесты: `unittest`, `fastapi.testclient`
 
 ### Установка и настройка
@@ -28,12 +28,12 @@ brew install redis
 # Windows: redis-server.exe --port 6379
 redis-server --port 6379  
 ```
-1) Терминал с приложением  
+2) Терминал с приложением  
 ```bash
 export REDIS_URL=redis://localhost:6379/0
 uvicorn app.main:app --reload
 ```
-1) Терминал с Dramatiq worker  
+3) Терминал с Dramatiq worker  
 ```bash
 export REDIS_URL=redis://localhost:6379/0
 dramatiq app.tasks --processes 1
