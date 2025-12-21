@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Частотный анализ комментариев</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&family=IBM+Plex+Mono:wght@400;600&display=swap"
+          rel="stylesheet">
+    <style>
+        :root {
+            --bg: radial-gradient(circle at 20% 20%, rgba(255, 239, 186, 0.5), transparent 30%),
+                   radial-gradient(circle at 80% 0%, rgba(168, 209, 255, 0.4), transparent 25%),
+                   #0f172a;
+            --card: #111827;
+            --accent: #7c3aed;
+            --accent-2: #22d3ee;
+            --text: #e5e7eb;
+            --muted: #94a3b8;
+            --border: rgba(255, 255, 255, 0.08);
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: 'Space Grotesk', 'IBM Plex Mono', 'Segoe UI', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+        header {
+            padding: 32px 24px 12px;
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+        h1 {
+            margin: 0 0 6px;
+            font-size: 28px;
+            letter-spacing: -0.5px;
+        }
+        p.lead {
+            margin: 0;
+            color: var(--muted);
+        }
+        main {
+            max-width: 1100px;
+            margin: 0 auto 80px;
+            padding: 12px 24px 40px;
+        }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.35);
+        }
+        .grid {
+            display: grid;
+            gap: 18px;
+        }
+        @media (min-width: 960px) {
+            .grid {
+                grid-template-columns: 360px 1fr;
+            }
+        }
+        form {
+            display: grid;
+            gap: 12px;
+        }
+        label {
+            font-size: 14px;
+            color: var(--muted);
+        }
+        .uploader {
+            border: 1px dashed var(--border);
+            background: rgba(255,255,255,0.02);
+            padding: 14px;
+            border-radius: 12px;
+        }
+        .btn {
+            appearance: none;
+            border: none;
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            color: #0b1021;
+            font-weight: 700;
+            padding: 12px 14px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: transform 0.12s ease, box-shadow 0.12s ease;
+            font-size: 15px;
+        }
+        .btn:active { transform: translateY(1px); }
+        .status {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: rgba(124, 58, 237, 0.14);
+            color: #c4b5fd;
+            font-weight: 600;
+            font-size: 13px;
+        }
+        .status[data-state="completed"] { background: rgba(52, 211, 153, 0.12); color: #bbf7d0; }
+        .status[data-state="failed"] { background: rgba(248, 113, 113, 0.12); color: #fecaca; }
+        .status[data-state="running"] { background: rgba(34, 211, 238, 0.12); color: #99f6e4; }
+        .downloads {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .download-link {
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            color: var(--text);
+            text-decoration: none;
+            background: rgba(255,255,255,0.03);
+            font-size: 14px;
+        }
+        .panel {
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px;
+            background: rgba(255,255,255,0.01);
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 12px;
+            color: var(--text);
+        }
+        th, td {
+            padding: 10px 8px;
+            border-bottom: 1px solid var(--border);
+            text-align: left;
+        }
+        th { color: var(--muted); font-size: 13px; font-weight: 600; }
+        #wordcloud {
+            width: 100%;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            background: rgba(255,255,255,0.04);
+            display: none;
+        }
+        .pill {
+            background: rgba(255,255,255,0.06);
+            border-radius: 999px;
+            padding: 6px 10px;
+            font-size: 13px;
+            color: var(--muted);
+        }
+        .stats {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+        .ghost-btn {
+            appearance: none;
+            border: 1px solid var(--border);
+            background: rgba(255,255,255,0.04);
+            color: var(--text);
+            padding: 8px 10px;
+            border-radius: 10px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .panel-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .clusters {
+            display: grid;
+            gap: 10px;
+            margin-top: 8px;
+        }
+        @media (min-width: 720px) {
+            .clusters {
+                grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            }
+        }
+        .cluster-card {
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px;
+            background: rgba(255,255,255,0.02);
+        }
+        .cluster-title {
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+        .cluster-terms {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .cluster-term {
+            padding: 5px 8px;
+            border-radius: 8px;
+            background: rgba(255,255,255,0.05);
+            font-size: 13px;
+        }
+    </style>
+</head>
+<body>
+<header>
+    <h1>Частотный анализ комментариев</h1>
+    <p class="lead">Загрузите Excel файл и отправьте задачу в очередь</p>
+</header>
+
+<main class="grid">
+    <section class="card">
+        <h2 style="margin: 0 0 8px;">Загрузка файла</h2>
+        <form id="upload-form">
+            <div class="uploader">
+                <label for="file">Excel (.xlsx или .xls)</label>
+                <input type="file" name="file" id="file" accept=".xlsx,.xls" required>
+            </div>
+            <button class="btn" type="submit">Отправить в очередь</button>
+        </form>
+        <div id="status-block" style="margin-top: 16px; display: none;">
+            <div class="status" id="status-pill" data-state="queued">Ожидание</div>
+            <div id="status-text" style="margin-top: 10px; color: var(--muted); font-size: 14px;"></div>
+            <div class="stats" id="stats"></div>
+            <div class="downloads" id="downloads"></div>
+            <p id="error" style="color:#fecaca; display:none;"></p>
+        </div>
+    </section>
+
+    <section class="card">
+        <h2 style="margin:0 0 8px;">Результаты</h2>
+        <div class="panel">
+            <div class="pill" id="job-id-pill" style="display:none;"></div>
+            <img id="wordcloud" alt="Облако слов">
+        </div>
+
+        <div class="panel" style="margin-top:12px;">
+            <div class="panel-head">
+                <h3 style="margin:0 0 6px;">Топ слов и фраз</h3>
+            </div>
+            <table id="phrases-table">
+                <thead>
+                <tr>
+                    <th>Слово/фраза</th>
+                    <th>Частота</th>
+                    <th>Кластер</th>
+                </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+            <button id="top-more" type="button" class="ghost-btn" style="display:none; margin-top:10px;">Показать
+                больше
+            </button>
+        </div>
+
+        <div class="panel" style="margin-top:12px;">
+            <div class="panel-head">
+                <h3 style="margin:0 0 6px;">Кластеры</h3>
+            </div>
+            <div id="clusters-list" class="clusters"></div>
+        </div>
+    </section>
+</main>
+
+<script>
+    const form = document.getElementById('upload-form');
+    const statusBlock = document.getElementById('status-block');
+    const statusPill = document.getElementById('status-pill');
+    const statusText = document.getElementById('status-text');
+    const downloads = document.getElementById('downloads');
+    const errorEl = document.getElementById('error');
+    const wordcloud = document.getElementById('wordcloud');
+    const phrasesTable = document.querySelector('#phrases-table tbody');
+    const stats = document.getElementById('stats');
+    const jobIdPill = document.getElementById('job-id-pill');
+    const clustersList = document.getElementById('clusters-list');
+    const topMoreBtn = document.getElementById('top-more');
+
+    const TOP_LIMIT = 10;
+    const CLUSTER_TERM_LIMIT = 8;
+    let fullTopTerms = [];
+    let allTerms = [];
+    let showAllTop = false;
+    let clusterExpanded = {};
+
+    let pollTimer = null;
+    let currentJobId = null;
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const file = document.getElementById('file').files[0];
+        if (!file) return;
+
+        const data = new FormData();
+        data.append('file', file);
+
+        statusBlock.style.display = 'block';
+        updateStatus('queued', 'Файл отправлен, ожидаем обработку...');
+        downloads.innerHTML = '';
+        phrasesTable.innerHTML = '';
+        wordcloud.style.display = 'none';
+        stats.innerHTML = '';
+        jobIdPill.style.display = 'none';
+
+        const resp = await fetch('/upload', { method: 'POST', body: data });
+        if (!resp.ok) {
+            const err = await resp.json().catch(() => ({}));
+            updateStatus('failed', err.detail || 'Не удалось загрузить файл');
+            return;
+        }
+        const json = await resp.json();
+        currentJobId = json.job_id;
+        jobIdPill.style.display = 'inline-flex';
+        jobIdPill.textContent = `Задача: ${currentJobId}`;
+        pollStatus();
+    });
+
+    function updateStatus(state, text) {
+        statusPill.dataset.state = state;
+        statusPill.textContent = state === 'completed' ? 'Готово' :
+            state === 'running' ? 'Обработка' :
+                state === 'failed' ? 'Ошибка' : 'В очереди';
+        statusText.textContent = text || '';
+        errorEl.style.display = 'none';
+    }
+
+    async function pollStatus() {
+        if (!currentJobId) return;
+        clearInterval(pollTimer);
+
+        const fetchStatus = async () => {
+            const resp = await fetch(`/status/${currentJobId}`);
+            if (!resp.ok) {
+                updateStatus('failed', 'Статус недоступен');
+                return;
+            }
+            const data = await resp.json();
+            renderStatus(data);
+            if (data.status !== 'completed' && data.status !== 'failed') return;
+            clearInterval(pollTimer);
+        };
+
+        await fetchStatus();
+        pollTimer = setInterval(fetchStatus, 2500);
+    }
+
+    function renderStatus(payload) {
+        updateStatus(payload.status, payload.status === 'running' ? 'Считаем n-граммы и строим облако...' : '');
+        if (payload.status === 'failed') {
+            errorEl.textContent = payload.error || 'Ошибка обработки';
+            errorEl.style.display = 'block';
+            return;
+        }
+        if (payload.status !== 'completed') return;
+
+        const result = payload.result || {};
+        allTerms = result.terms || [];
+        const sortedTerms = [...allTerms].sort((a, b) => b["частота"] - a["частота"]);
+        fullTopTerms = sortedTerms.map(t => [t["слово/фраза"], t["частота"]]);
+        showAllTop = false;
+        clusterExpanded = {};
+        stats.innerHTML = '';
+
+        downloads.innerHTML = '';
+        if (payload.links) {
+            ['wordcloud', 'csv'].forEach(key => {
+                if (payload.links[key]) {
+                    const a = document.createElement('a');
+                    a.href = payload.links[key];
+                    a.className = 'download-link';
+                    a.textContent = key === 'wordcloud' ? 'Скачать облако' :
+                        'CSV с частотами';
+                    downloads.appendChild(a);
+                }
+            });
+            wordcloud.src = payload.links.wordcloud;
+            wordcloud.style.display = 'block';
+        }
+
+        phrasesTable.innerHTML = '';
+        renderTopTable();
+        renderClusters();
+    }
+
+    topMoreBtn.addEventListener('click', () => {
+        showAllTop = !showAllTop;
+        renderTopTable();
+    });
+
+    function renderTopTable() {
+        phrasesTable.innerHTML = '';
+        if (!fullTopTerms.length) {
+            topMoreBtn.style.display = 'none';
+            return;
+        }
+        const byTerm = new Map(allTerms.map(t => [t["слово/фраза"], t]));
+        const items = showAllTop ? fullTopTerms : fullTopTerms.slice(0, TOP_LIMIT);
+        items.forEach(([phrase, freq]) => {
+            const row = document.createElement('tr');
+            const termInfo = byTerm.get(phrase) || {};
+            row.innerHTML = `
+                <td>${phrase}</td>
+                <td>${freq}</td>
+                <td>${termInfo.кластер || '-'}</td>
+            `;
+            phrasesTable.appendChild(row);
+        });
+        if (fullTopTerms.length > TOP_LIMIT) {
+            topMoreBtn.style.display = 'inline-flex';
+            topMoreBtn.textContent = showAllTop ? 'Свернуть' : 'Показать больше';
+        } else {
+            topMoreBtn.style.display = 'none';
+        }
+    }
+
+    function renderClusters() {
+        clustersList.innerHTML = '';
+        if (!allTerms.length) return;
+        const byCluster = new Map();
+        allTerms.forEach(item => {
+            const key = item.cluster_id ?? item.кластер ?? 'Кластер';
+            if (!byCluster.has(key)) {
+                byCluster.set(key, { label: item.кластер || 'Кластер', id: item.cluster_id, items: [] });
+            }
+            byCluster.get(key).items.push(item);
+        });
+        Array.from(byCluster.entries())
+            .sort((a, b) => a[1].label.localeCompare(b[1].label))
+            .forEach(([key, cluster]) => {
+                cluster.items.sort((a, b) => b["частота"] - a["частота"]);
+                const card = document.createElement('div');
+                card.className = 'cluster-card';
+                const title = document.createElement('div');
+                title.className = 'cluster-title';
+                title.textContent = cluster.label;
+                card.appendChild(title);
+
+                const expanded = clusterExpanded[key] || false;
+                const list = document.createElement('div');
+                list.className = 'cluster-terms';
+                const slice = expanded ? cluster.items : cluster.items.slice(0, CLUSTER_TERM_LIMIT);
+                slice.forEach(term => {
+                    const pill = document.createElement('div');
+                    pill.className = 'cluster-term';
+                    pill.textContent = `${term["слово/фраза"]} (${term["частота"]})`;
+                    list.appendChild(pill);
+                });
+                card.appendChild(list);
+
+                if (cluster.id !== undefined && cluster.id !== null && currentJobId) {
+                    const link = document.createElement('a');
+                    link.className = 'ghost-btn';
+                    link.style.marginTop = '10px';
+                    link.href = `/results/${currentJobId}/clusters/${cluster.id}/phrases.csv`;
+                    link.textContent = 'Скачать CSV кластера';
+                    card.appendChild(link);
+                }
+
+                if (cluster.items.length > CLUSTER_TERM_LIMIT) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'ghost-btn';
+                    btn.style.marginTop = '10px';
+                    btn.textContent = expanded ? 'Свернуть' : 'Показать больше';
+                    btn.addEventListener('click', () => {
+                        clusterExpanded[key] = !expanded;
+                        renderClusters();
+                    });
+                    card.appendChild(btn);
+                }
+                clustersList.appendChild(card);
+            });
+    }
+</script>
+</body>
+</html>
