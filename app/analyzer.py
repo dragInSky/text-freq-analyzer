@@ -1,15 +1,13 @@
-import math
-import random
 import re
 from collections import Counter
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from PIL import Image, ImageColor, ImageDraw, ImageFont
 from sklearn.cluster import AgglomerativeClustering
 from sklearn.feature_extraction.text import TfidfVectorizer
 from stop_words import get_stop_words
+from wordcloud import WordCloud
 
 WORD_RE = re.compile(r"[А-Яа-яA-Za-zЁё-]+")
 STOPWORDS = set(get_stop_words("russian"))
@@ -86,106 +84,30 @@ def cluster_terms(all_terms: dict[str, int]) -> list[dict]:
     return result
 
 
-def _load_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    for path in FONT_CANDIDATES:
-        if path.exists():
-            try:
-                return ImageFont.truetype(str(path), size=size)
-            except OSError:
-                continue
-    try:
-        return ImageFont.truetype("DejaVuSans.ttf", size=size)
-    except OSError:
-        return ImageFont.load_default()
+def _font_path() -> str | None:
+    for candidate in FONT_CANDIDATES:
+        if candidate.exists():
+            return str(candidate)
+    return None
 
 
 def build_wordcloud(frequencies: dict[str, int], output_path: Path) -> None:
     if not frequencies:
         return
 
-    palette = [
-        "#FF5E5B",
-        "#3C91E6",
-        "#5BC0BE",
-        "#F7B32B",
-        "#6E44FF",
-    ]
-    colors = [ImageColor.getrgb(c) for c in palette]
-
-    width, height = 1200, 800
-    center_x, center_y = width // 2, height // 2
-    img = Image.new("RGB", (width, height), "white")
-    draw = ImageDraw.Draw(img)
-
-    max_freq = max(frequencies.values())
-    min_freq = min(frequencies.values())
-
-    def scale(freq: int) -> int:
-        if max_freq == min_freq:
-            return 32
-        return 18 + int((freq - min_freq) / (max_freq - min_freq) * 52)
-
-    def overlaps(box, items):
-        x0, y0, x1, y1 = box
-        for ox0, oy0, ox1, oy1 in items:
-            if x0 < ox1 and x1 > ox0 and y0 < oy1 and y1 > oy0:
-                return True
-        return False
-
-    def find_position(w: int, h: int):
-        angle = random.random() * math.pi * 2
-        radius = 0.0
-        step = 5
-        for _ in range(4000):
-            x = int(center_x + radius * math.cos(angle) - w / 2)
-            y = int(center_y + radius * math.sin(angle) - h / 2)
-            box = (x, y, x + w, y + h)
-            cx = x + w / 2
-            cy = y + h / 2
-            ellipse_ratio = (
-                ((cx - center_x) ** 2) / (width ** 2 / 4)
-                + ((cy - center_y) ** 2) / (height ** 2 / 4)
-            )
-            in_ellipse = ellipse_ratio <= 1
-            if (
-                in_ellipse
-                and x >= 0
-                and y >= 0
-                and x + w <= width
-                and y + h <= height
-                and not overlaps(box, occupied)
-            ):
-                return box
-            angle += 0.35
-            radius += step
-        return None
-
-    occupied = []
-    sorted_frequencies = sorted(
-        frequencies.items(),
-        key=lambda item: item[1],
-        reverse=True,
+    wc = WordCloud(
+        width=1200,
+        height=800,
+        background_color="white",
+        font_path=_font_path(),
+        random_state=0,
+        prefer_horizontal=1.0,
+        colormap="Dark2",
+        collocations=False,
     )
-    for idx, (term, freq) in enumerate(sorted_frequencies):
-        size = scale(freq)
-        font = _load_font(size)
-
-        bbox = draw.textbbox((0, 0), term, font=font)
-        w, h = bbox[2] - bbox[0], bbox[3] - bbox[1]
-        position = find_position(w, h)
-        if not position:
-            continue
-
-        draw.text(
-            (position[0], position[1]),
-            term,
-            fill=colors[idx % len(colors)],
-            font=font,
-        )
-        occupied.append(position)
-
+    img = wc.generate_from_frequencies(frequencies)
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    img.save(output_path)
+    img.to_file(output_path)
 
 
 def save_results(
