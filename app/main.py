@@ -129,8 +129,3 @@ async def download_cluster_csv(job_id: str, cluster_id: int):
         media_type="text/csv",
         headers={"Content-Disposition": disposition},
     )
-
-
-@app.get("/health")
-async def healthcheck():
-    return {"status": "ok"}

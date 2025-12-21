@@ -23,7 +23,7 @@ pip install -r requirements.txt
 1) Поднять Redis  
 ```bash
 # Windows: winget install Redis.Redis-OSS (или скачать с https://github.com/microsoftarchive/redis/releases)
-brew install redis  
+# brew install redis  
 
 # Windows: redis-server.exe --port 6379
 redis-server --port 6379  
@@ -44,6 +44,5 @@ dramatiq app.tasks --processes 1
 
 ### Тесты
 - Все тесты из корня: `python -m unittest discover -s tests -p "test_*.py"`
-- Отдельно API: `python -m unittest tests.test_app`
-- Отдельно approval: `python -m unittest tests.test_approvals`
 - Отдельно частотный анализ: `python -m unittest tests.test_analyzer`
+- Отдельно approval: `python -m unittest tests.test_approvals`
