@@ -8,15 +8,11 @@ from sklearn.cluster import AgglomerativeClustering
 from sklearn.feature_extraction.text import TfidfVectorizer
 from stop_words import get_stop_words
 from wordcloud import WordCloud
+import wordcloud
 
 WORD_RE = re.compile(r"[А-Яа-яA-Za-zЁё-]+")
 STOPWORDS = set(get_stop_words("russian"))
-FONT_CANDIDATES = [
-    Path("/System/Library/Fonts/Supplemental/Arial Unicode.ttf"),
-    Path("/System/Library/Fonts/Supplemental/Arial.ttf"),
-    Path("/Library/Fonts/Arial Unicode.ttf"),
-    Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
-]
+FONT_PATH = Path(wordcloud.__file__).with_name("arial-unicode.ttf")
 
 
 def read_excel(path: Path) -> list[str]:
@@ -38,7 +34,7 @@ def collect_terms(texts: list[str]) -> tuple[Counter, Counter]:
         words.update(clean)
         for n in (2, 3):
             for i in range(len(clean) - n + 1):
-                phrase = " ".join(clean[i : i + n])
+                phrase = " ".join(clean[i: i + n])
                 phrases[phrase] += 1
 
     return words, phrases
@@ -85,10 +81,7 @@ def cluster_terms(all_terms: dict[str, int]) -> list[dict]:
 
 
 def _font_path() -> str | None:
-    for candidate in FONT_CANDIDATES:
-        if candidate.exists():
-            return str(candidate)
-    return None
+    return str(FONT_PATH) if FONT_PATH.exists() else None
 
 
 def build_wordcloud(frequencies: dict[str, int], output_path: Path) -> None:
@@ -111,10 +104,10 @@ def build_wordcloud(frequencies: dict[str, int], output_path: Path) -> None:
 
 
 def save_results(
-    job_dir: Path,
-    clustered_terms: list[dict],
-    phrases: Counter,
-    all_terms: Counter,
+        job_dir: Path,
+        clustered_terms: list[dict],
+        phrases: Counter,
+        all_terms: Counter,
 ) -> dict:
     job_dir.mkdir(parents=True, exist_ok=True)
     csv_path = job_dir / "phrases.csv"
